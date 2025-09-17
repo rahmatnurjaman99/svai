@@ -1,11 +1,48 @@
 <script>
-  let email = '';
-  let password = '';
-  let rememberMe = false;
+  import { goto } from '$app/navigation';
+  import { onMount } from 'svelte';
+  let email = $state('');
+  let password = $state('');
+  let showPassword = $state(false);
+  let loading = $state(false);
+  let error = $state('');
+  let rememberMe = $state(false);
 
-  function handleSubmit() {
-    // Handle form submission
-    console.log('Login attempt:', { email, password, rememberMe });
+  onMount(() => {
+    if (localStorage.getItem('token')) {
+      goto('/admin');
+    }
+  });
+
+  async function handleLogin() {
+    if (!email || !password) {
+      error = 'Please fill in all fields';
+      return;
+    }
+
+    loading = true;
+    error = '';
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        document.cookie = `auth_token=${data.token}; path=/; max-age=86400`;
+        goto('/admin');
+      } else {
+        error = data.message || 'Login failed';
+      }
+    } catch (err) {
+      error = 'Network error. Please try again.';
+    } finally {
+      loading = false;
+    }
   }
 </script>
 
@@ -26,9 +63,9 @@
     </div>
     
     <div class="grid md:grid-cols-2 gap-8">
-      <div class="space-y-6">
-        <form class="space-y-6" on:submit|preventDefault={handleSubmit}>
-          <div>
+          <div class="space-y-6">
+            <form onsubmit={handleLogin} class="space-y-6">
+            <div>
             <label for="email-address" class="block text-sm font-medium text-slate-300 dark:text-gray-600 mb-2">Email Address</label>
             <div class="relative">
               <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -59,12 +96,22 @@
               <input
                 id="password"
                 name="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
-                class="w-full px-12 py-3 bg-slate-700/50 border border-slate-600 dark:bg-white/70 dark:border-gray-200 rounded-xl text-white dark:text-gray-900 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-600 focus:border-transparent transition-all duration-200"
+                class="w-full px-12 pr-12 py-3 bg-slate-700/50 border border-slate-600 dark:bg-white/70 dark:border-gray-200 rounded-xl text-white dark:text-gray-900 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-600 focus:border-transparent transition-all duration-200"
                 placeholder="Enter your password"
                 bind:value={password}
               />
+              <button type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center" onclick={() => (showPassword = !showPassword)}>
+                <svg class="h-5 w-5 text-slate-400 cursor-pointer {showPassword ? 'text-indigo-400' : 'text-slate-400'} hover:text-indigo-300 dark:hover:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  {#if showPassword}
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  {:else}
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" />
+                  {/if}
+                </svg>
+              </button>
             </div>
           </div>
 
@@ -76,6 +123,7 @@
                 type="checkbox"
                 class="h-4 w-4 text-blue-500 dark:text-blue-600 focus:ring-blue-500 dark:focus:ring-blue-600 border-slate-600 dark:border-gray-300 rounded"
                 bind:checked={rememberMe}
+                onchange={() => rememberMe = !rememberMe}
               />
               <label for="remember-me" class="ml-2 block text-sm text-slate-300 dark:text-gray-600">
                 Remember me
@@ -152,7 +200,7 @@
     <div class="text-center">
       <p class="text-sm text-slate-400 dark:text-gray-500">
         Don't have an account?
-        <a href="/auth/register" class="font-medium text-blue-400 dark:text-blue-600 hover:text-blue-300 dark:hover:text-blue-700 transition-colors ml-1">
+        <a href="/register" class="font-medium text-blue-400 dark:text-blue-600 hover:text-blue-300 dark:hover:text-blue-700 transition-colors ml-1">
           Sign up here
         </a>
       </p>
